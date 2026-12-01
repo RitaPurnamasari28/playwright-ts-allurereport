@@ -6,6 +6,7 @@ import * as crypto from 'crypto';
 interface FailedTestInfo {
   title: string;
   file: string;
+  browser: string;
   error: string;
 }
 
@@ -39,9 +40,10 @@ class AISummaryReporter implements Reporter {
 
   onTestEnd(test: TestCase, result: TestResult) {
     const fileName = path.basename(test.location.file);
+    const browserName = test.parent.project()?.name || 'default';
 
     if (result.status === 'passed') {
-      this.passedTests.push(`${fileName} - ${test.title}`);
+      this.passedTests.push(`[${browserName}] ${fileName} - ${test.title}`);
     } else if (result.status === 'failed' || result.status === 'timedOut') {
       const rawError = result.error?.message || 'Unknown error';
       const cleanError = rawError
@@ -52,6 +54,7 @@ class AISummaryReporter implements Reporter {
       this.failedTests.push({
         title: test.title,
         file: fileName,
+        browser: browserName,
         error: cleanError,
       });
     }
@@ -107,18 +110,18 @@ Provide accurate, factual, and specific engineering insights in English based st
 
 STRICT ANALYSIS RULES:
 1. Base your diagnosis ONLY on facts present in "Failed Tests" and "Passed Tests". Never invent or guess causes not supported by the error message (for example, do NOT blame "slow server response", "database seeding", or "network idle" unless the error explicitly states a network or API failure).
-2. Compare against "Passed Tests": if standard login or checkout tests in other specs passed, the core feature/backend is working—the failure is isolated to that specific scenario's test data, locator, or UI overlay/popup blocking the element.
+2. Compare against "Passed Tests" (including across different browsers): if a test passed in one browser (e.g., [chromium]) but failed in another (e.g., [webkit]), highlight the browser-specific rendering/validation behavior; if standard flows in other specs passed, the core feature/backend is working and the failure is isolated to that scenario's test data, locator, or UI overlay/popup.
 3. Each test in Playwright runs independently unless stated otherwise; do NOT assume a test failed because another separate test failed.
 4. Keep "analysis" and "recommendedFix" concise (1-2 sharp sentences) and directly tied to the exact locator or assertion in the error log.
 
 Return ONLY valid JSON with these 4 keys:
-1. "envSummary": 1 concise sentence stating the HOLD status, pass rate, and primary broken scenarios.
+1. "envSummary": 1 concise sentence stating the HOLD status, pass rate, and primary broken scenarios (including affected browser if isolated).
 2. "envRootCause": 1 concise sentence summarizing the exact root cause categories across the suite.
-3. "impactSummary": 1-2 sentences explaining the actual scope of the failures without exaggerating if core flows passed in other specs.
+3. "impactSummary": 1-2 sentences explaining the actual scope of the failures without exaggerating if core flows passed in other specs or browsers.
 4. "items": Array of objects for each failed scenario with these exact 4 string keys:
-  - "specAndScenario": Format as "filename.spec.ts - Test Scenario Name"
+  - "specAndScenario": Format as "[browser] filename.spec.ts - Test Scenario Name"
   - "category": One of "Product Bug", "Test Data", "Locator", "UI Overlay", or "Timeout"
-  - "analysis": 1-2 factual sentences explaining what exact locator/assertion failed and why based strictly on the error message and passed specs context.
+  - "analysis": 1-2 factual sentences explaining what exact locator/assertion failed in that specific browser and why based strictly on the error message and passed specs context.
   - "recommendedFix": 1-2 concrete, specific technical steps to fix the exact failing locator, test data, or overlay.
 
 Passed Tests (for context):
@@ -195,7 +198,7 @@ ${JSON.stringify(sampleErrors, null, 2)}`;
     const passRate = totalTests > 0 ? ((passedCount / totalTests) * 100).toFixed(1) : '0';
 
     const items: FailureAnalysisItem[] = this.failedTests.map((t) => ({
-      specAndScenario: `${t.file} - ${t.title}`,
+      specAndScenario: `[${t.browser}] ${t.file} - ${t.title}`,
       category: 'Fallback Raw Error',
       analysis: t.error.split('\n')[0],
       recommendedFix: 'Check full test trace/screenshot in the respective test suite.',
@@ -203,7 +206,7 @@ ${JSON.stringify(sampleErrors, null, 2)}`;
 
     return {
       envSummary: `HOLD - ${this.failedTests.length} test(s) failed (${reason})`,
-      envRootCause: `${firstError.file}: ${firstError.error.split('\n')[0].slice(0, 80)}`,
+      envRootCause: `[${firstError.browser}] ${firstError.file}: ${firstError.error.split('\n')[0].slice(0, 80)}`,
       overviewDescription: `Fallback Mode Active (${reason})\nRelease Status: HOLD (${passedCount}/${totalTests} Passed - ${passRate}%)`,
       items,
     };

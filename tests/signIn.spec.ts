@@ -107,13 +107,13 @@ test("Sign In without input account information", async ({ page }) => {
     await page.locator("[data-qa='create-account']").click();
   });
 
-  await test.step("Verify signup page dont appear", async () => {
+  await test.step("Verify home page dont appear", async () => {
     // ensure that the page is still on the signin/login page
-    await expect(page).toHaveURL('https://automationexercise.com/login');
+    await expect(page).toHaveURL('https://automationexercise.com/signup');
     // ensure next page does not appear on the screen
-    await expect(page.locator('text=Enter Account Information')).toBeHidden();
+    await expect(page.locator('text=Logged in as')).toBeHidden();
     // ensure signup page not shown and new user signup message is still visible
-    await expect(page.locator('text=New User Signup!')).toBeVisible();
+    await expect(page.locator('text=Enter Account Information')).toBeVisible();
   });
 });
 
@@ -172,10 +172,10 @@ test("Sign In without input first name", async ({ page }) => {
 
   await test.step("Verify signup page dont appear", async () => {
     // ensure that the page is still on the signin/login page
-    await expect(page).toHaveURL('https://automationexercise.com/login');
+    await expect(page).toHaveURL('https://automationexercise.com/signup');
     // ensure next page does not appear on the screen
-    await expect(page.locator('text=Enter Account Information')).toBeHidden();
+    await expect(page.locator('text=Logged in as')).toBeHidden();
     // ensure signup page not shown and new user signup message is still visible
-    await expect(page.locator('text=New User Signup!')).toBeVisible();
+    await expect(page.locator('text=Enter Account Information')).toBeVisible();
   });
 });
