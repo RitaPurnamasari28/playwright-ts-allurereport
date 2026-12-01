@@ -7,6 +7,10 @@ export class ProductsPage {
     await this.page.locator("#submit_search").click();
   }
 
+  async searchProduct() {
+    await this.page.locator("a[href='/products']").click();
+  }
+
   async addToCart() {
     await this.page.locator("[class='btn btn-default cart']").click();
   }
