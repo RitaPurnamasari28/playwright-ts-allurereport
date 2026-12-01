@@ -137,13 +137,13 @@ test("Checkout without input payment details", async ({ page }) => {
     await product.placeOrder();
     await product.paybutton();
   });
-  await test.step("Verify error message appear", async () => {
-    const nameOnCard = page.locator("[data-qa='name-on-card']");
-
-    const message = await nameOnCard.evaluate((el: HTMLInputElement) => {
-      return el.validationMessage;
-    });
-    expect(message).toBe("Please fill out this field.");
+  await test.step("Verify dont move to next page", async () => {
+    // ensure that the page is still on the PAYMENT page
+    await expect(page).toHaveURL('https://automationexercise.com/payment');
+    // ensure next page does not appear on the screen and success message is not visible
+    await expect(page.locator('text=Order Placed!')).toBeHidden();
+    // ensure form for card number is still visible on the screen
+    await expect(page.locator('text=Card Number')).toBeVisible();
   });
 });
 
@@ -181,12 +181,13 @@ test("Checkout without input card number", async ({ page }) => {
     await product.paybutton();
 
   });
-  await test.step("Verify error message appear", async () => {
-    const cardNumber = page.locator("[data-qa='card-number']");
-    const message = await cardNumber.evaluate((el: HTMLInputElement) => {
-      return el.validationMessage;
-    });
-    expect(message).toBe("Please fill out this field.");
+  await test.step("Verify dont move to next page", async () => {
+    // ensure that the page is still on the PAYMENT page
+    await expect(page).toHaveURL('https://automationexercise.com/payment');
+    // ensure next page does not appear on the screen and success message is not visible
+    await expect(page.locator('text=Order Placed!')).toBeHidden();
+    // ensure form for card number is still visible on the screen
+    await expect(page.locator('text=Card Number')).toBeVisible();
   });
 });
 

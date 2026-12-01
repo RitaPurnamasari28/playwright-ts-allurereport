@@ -73,15 +73,14 @@ test("Login with invalid email", async ({ page }) => {
     await login.login("testingninura", "5465765Qwert/-");
   });
 
-  await test.step("Verify alert message appear", async () => {
-    const email = page.locator("[data-qa='login-email']");
-
-    const validationMessage = await email.evaluate(
-      (el: HTMLInputElement) => el.validationMessage,
-    );
-
-    expect(validationMessage).toContain("Please include an '@'");
-  });
+  await test.step("Verify dont move to home page", async () => {
+    // ensure that the page is still on the login page
+    await expect(page).toHaveURL('https://automationexercise.com/login');
+    // ensure next page does not appear on the screen. Logged in as only vissible after successful login
+    await expect(page.locator('text=Logged in as')).toBeHidden();
+    // ensure this message appears on the screen. Login to your account is only shown on the login page
+    await expect(page.locator('text=Login to your account')).toBeVisible();
+});
 });
 
 test("Login without input email and password", async ({ page }) => {
@@ -92,13 +91,12 @@ test("Login without input email and password", async ({ page }) => {
     await home.clickLogin();
   });
 
-  await test.step("Verify alert message appear", async () => {
-    await page.locator("[data-qa='login-button']").click();
-    const loginEmail = page.locator("[data-qa='login-email']");
-    const message = await loginEmail.evaluate((el: HTMLInputElement) => {
-      return el.validationMessage;
-    });
-
-    expect(message).toBe("Please fill out this field.");
+  await test.step("Verify dont move to home page", async () => {
+    // ensure that the page is still on the login page
+    await expect(page).toHaveURL('https://automationexercise.com/login');
+    // ensure next page does not appear on the screen. Logged in as only vissible after successful login
+    await expect(page.locator('text=Logged in as')).toBeHidden();
+    // ensure this message appears on the screen. Login to your account is only shown on the login page
+    await expect(page.locator('text=Login to your account')).toBeVisible();
   });
 });

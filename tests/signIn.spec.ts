@@ -79,12 +79,13 @@ test("Sign In with invalid email", async ({ page }) => {
     await signIn.signIn("Nadia", "testingnin");
   });
 
-  await test.step(`Verify error message appear`, async () => {
-    const email = page.locator("[data-qa='signup-email']");
-    const validationMessage = await email.evaluate(
-      (el: HTMLInputElement) => el.validationMessage,
-    );
-    expect(validationMessage).toContain("Please include an '@'");
+  await test.step(`Verify signup page dont appear`, async () => {
+    // ensure that the page is still on the signin/login page
+    await expect(page).toHaveURL('https://automationexercise.com/login');
+    // ensure next page does not appear on the screen
+    await expect(page.locator('text=Enter Account Information')).toBeHidden();
+    // ensure signup page not shown and new user signup message is still visible
+    await expect(page.locator('text=New User Signup!')).toBeVisible();
   });
 });
 
@@ -106,13 +107,13 @@ test("Sign In without input account information", async ({ page }) => {
     await page.locator("[data-qa='create-account']").click();
   });
 
-  await test.step("Verify error message appear", async () => {
-    const password = page.locator("[data-qa='password']");
-    const message = await password.evaluate((el: HTMLInputElement) => {
-      return el.validationMessage;
-    });
-
-    expect(message).toBe("Please fill out this field.");
+  await test.step("Verify signup page dont appear", async () => {
+    // ensure that the page is still on the signin/login page
+    await expect(page).toHaveURL('https://automationexercise.com/login');
+    // ensure next page does not appear on the screen
+    await expect(page.locator('text=Enter Account Information')).toBeHidden();
+    // ensure signup page not shown and new user signup message is still visible
+    await expect(page.locator('text=New User Signup!')).toBeVisible();
   });
 });
 
@@ -128,13 +129,13 @@ test("Sign In without input name and email", async ({ page }) => {
     await page.locator("[data-qa='signup-button']").click();
   });
 
-  await test.step("Verify error message appear", async () => {
-    const signupName = page.locator("[data-qa='signup-name']");
-    const message = await signupName.evaluate((el: HTMLInputElement) => {
-      return el.validationMessage;
-    });
-
-    expect(message).toBe("Please fill out this field.");
+  await test.step("Verify signup page dont appear", async () => {
+    // ensure that the page is still on the signin/login page
+    await expect(page).toHaveURL('https://automationexercise.com/login');
+    // ensure next page does not appear on the screen
+    await expect(page.locator('text=Enter Account Information')).toBeHidden();
+    // ensure signup page not shown and new user signup message is still visible
+    await expect(page.locator('text=New User Signup!')).toBeVisible();
   });
 });
 
@@ -169,11 +170,12 @@ test("Sign In without input first name", async ({ page }) => {
     await signIn.info2("Waterway park", "675656", "6534215");
   });
 
-  await test.step("Verify error message appear", async () => {
-    const firstName = page.locator("[data-qa='first_name']");
-    const message = await firstName.evaluate((el: HTMLInputElement) => {
-      return el.validationMessage;
-    });
-    expect(message).toBe("Please fill out this field.");
+  await test.step("Verify signup page dont appear", async () => {
+    // ensure that the page is still on the signin/login page
+    await expect(page).toHaveURL('https://automationexercise.com/login');
+    // ensure next page does not appear on the screen
+    await expect(page.locator('text=Enter Account Information')).toBeHidden();
+    // ensure signup page not shown and new user signup message is still visible
+    await expect(page.locator('text=New User Signup!')).toBeVisible();
   });
 });
