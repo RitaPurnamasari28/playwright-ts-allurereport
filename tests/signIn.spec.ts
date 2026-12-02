@@ -11,7 +11,7 @@ const email1 = `testingninura${random1}@gmail.com`;
 
 const random2 = Math.floor(Math.random() * 1000000);
 const email2 = `testingninura${random2}@gmail.com`;
-
+//test 1
 test("Sign In", async ({ page }) => {
   const home = new HomePage(page);
   const signIn = new SignInPage(page);
@@ -47,7 +47,7 @@ test("Sign In", async ({ page }) => {
     await expect(page.locator("text=Account Created!")).toBeVisible();
   });
 });
-
+//test 2
 test("Sign In use registered email", async ({ page }) => {
   const home = new HomePage(page);
   const signIn = new SignInPage(page);
@@ -66,7 +66,7 @@ test("Sign In use registered email", async ({ page }) => {
     ).toBeVisible();
   });
 });
-
+//test 3
 test("Sign In with invalid email", async ({ page }) => {
   const home = new HomePage(page);
   const signIn = new SignInPage(page);
@@ -88,7 +88,7 @@ test("Sign In with invalid email", async ({ page }) => {
     await expect(page.locator('text=New User Signup!')).toBeVisible();
   });
 });
-
+//test 4
 test("Sign In without input account information", async ({ page }) => {
   const home = new HomePage(page);
   const signIn = new SignInPage(page);
@@ -116,7 +116,7 @@ test("Sign In without input account information", async ({ page }) => {
     await expect(page.locator('text=Enter Account Information')).toBeVisible();
   });
 });
-
+//test 5
 test("Sign In without input name and email", async ({ page }) => {
   const home = new HomePage(page);
   const signIn = new SignInPage(page);
@@ -138,7 +138,7 @@ test("Sign In without input name and email", async ({ page }) => {
     await expect(page.locator('text=New User Signup!')).toBeVisible();
   });
 });
-
+//test 6
 test("Sign In without input first name", async ({ page }) => {
   const home = new HomePage(page);
   const signIn = new SignInPage(page);

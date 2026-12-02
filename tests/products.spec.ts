@@ -5,7 +5,7 @@ import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
 
 import { ProductsPage } from "../pages/ProductsPage";
-
+//test 1
 test("Checkout flow", async ({ page }) => {
   const home = new HomePage(page);
 
@@ -51,7 +51,7 @@ test("Checkout flow", async ({ page }) => {
     await expect(page.locator("text=Order Placed!")).toBeVisible();
   });
 });
-
+//test 2
 test("checkout 2 items", async ({ page }) => {
   const home = new HomePage(page);
   const product = new ProductsPage(page);
@@ -101,7 +101,7 @@ test("checkout 2 items", async ({ page }) => {
     await expect(page.locator("text=Order Placed!")).toBeVisible();
   });
 });
-
+//test 3
 test("Checkout without input payment details", async ({ page }) => {
   const home = new HomePage(page);
 
@@ -146,7 +146,7 @@ test("Checkout without input payment details", async ({ page }) => {
     await expect(page.locator('text=Card Number')).toBeVisible();
   });
 });
-
+//test 4
 test("Checkout without input card number", async ({ page }) => {
   const home = new HomePage(page);
 
@@ -190,7 +190,7 @@ test("Checkout without input card number", async ({ page }) => {
     await expect(page.locator('text=Card Number')).toBeVisible();
   });
 });
-
+//test 5
 test("Checkout without input order message", async ({ page }) => {
   const home = new HomePage(page);
   const product = new ProductsPage(page);

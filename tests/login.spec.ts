@@ -3,7 +3,7 @@ import { test, expect } from "../utils/allure";
 import { HomePage } from "../pages/HomePage";
 
 import { LoginPage } from "../pages/LoginPage";
-
+//test 1
 test("Login with valid credential", async ({ page }) => {
   const home = new HomePage(page);
   const login = new LoginPage(page);
@@ -21,7 +21,7 @@ test("Login with valid credential", async ({ page }) => {
     await expect(page.locator("text=Logged in as")).toBeVisible();
   });
 });
-
+//test 2
 test("Login with unregistered email", async ({ page }) => {
   const home = new HomePage(page);
   const login = new LoginPage(page);
@@ -41,7 +41,7 @@ test("Login with unregistered email", async ({ page }) => {
     ).toBeVisible();
   });
 });
-
+//test 3
 test("Login with wrong password", async ({ page }) => {
   const home = new HomePage(page);
   const login = new LoginPage(page);
@@ -60,7 +60,7 @@ test("Login with wrong password", async ({ page }) => {
     ).toBeVisible();
   });
 });
-
+//test 4
 test("Login with invalid email", async ({ page }) => {
   const home = new HomePage(page);
   const login = new LoginPage(page);
@@ -82,7 +82,7 @@ test("Login with invalid email", async ({ page }) => {
     await expect(page.locator('text=Login to your account')).toBeVisible();
 });
 });
-
+//test 5
 test("Login without input email and password", async ({ page }) => {
   const home = new HomePage(page);
   const login = new LoginPage(page);

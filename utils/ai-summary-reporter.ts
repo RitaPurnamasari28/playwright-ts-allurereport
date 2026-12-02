@@ -10,6 +10,13 @@ interface FailedTestInfo {
   error: string;
 }
 
+interface GroupedFailedTestInfo {
+  title: string;
+  file: string;
+  browsers: string[];
+  error: string;
+}
+
 interface FailureAnalysisItem {
   specAndScenario: string;
   category: string;
@@ -93,44 +100,74 @@ class AISummaryReporter implements Reporter {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  //Mengelompokkan skenario gagal yang identik lintas browser agar laporan tidak duplikat
+  
+  private groupIdenticalFailures(failures: FailedTestInfo[]): GroupedFailedTestInfo[] {
+    const groupedMap = new Map<string, GroupedFailedTestInfo>();
+
+    for (const item of failures) {
+      // Gunakan baris pertama pesan error sebagai kunci pengelompokan
+      const errorSignature = item.error.split('\n')[0].trim();
+      const key = `${item.file}::${item.title}::${errorSignature}`;
+
+      if (groupedMap.has(key)) {
+        const existing = groupedMap.get(key)!;
+        if (!existing.browsers.includes(item.browser)) {
+          existing.browsers.push(item.browser);
+        }
+      } else {
+        groupedMap.set(key, {
+          title: item.title,
+          file: item.file,
+          browsers: [item.browser],
+          error: item.error,
+        });
+      }
+    }
+
+    return Array.from(groupedMap.values());
+  }
+
   private async getAISummaryWithFallback() {
     const apiKey = this.getApiKey();
     const passedCount = this.passedTests.length;
     const totalFailed = this.failedTests.length;
     const totalTests = passedCount + totalFailed;
     const passRate = totalTests > 0 ? ((passedCount / totalTests) * 100).toFixed(1) : '0';
-    const sampleErrors = this.failedTests.slice(0, 15);
+
+    const groupedErrors = this.groupIdenticalFailures(this.failedTests);
+    const sampleErrors = groupedErrors.slice(0, 15);
 
     if (!apiKey) {
       return this.buildFallbackSummary('No API Key configured');
     }
 
-    const prompt = `You are a Senior QA Automation Engineer. Analyze ${totalFailed} failures out of ${totalTests} total Playwright tests (Pass rate: ${passRate}%).
+    const prompt = `You are a Senior QA Automation Engineer. Analyze ${totalFailed} total failures (grouped into ${groupedErrors.length} unique failure patterns) out of ${totalTests} total Playwright tests (Pass rate: ${passRate}%).
 Provide accurate, factual, and specific engineering insights in English based strictly on the provided logs. Do not use any emojis.
 
 STRICT ANALYSIS RULES:
-1. Base your diagnosis ONLY on facts present in "Failed Tests" and "Passed Tests". Never invent or guess causes not supported by the error message (for example, do NOT blame "slow server response", "database seeding", or "network idle" unless the error explicitly states a network or API failure).
-2. Compare against "Passed Tests" (including across different browsers): if a test passed in one browser (e.g., [chromium]) but failed in another (e.g., [webkit]), highlight the browser-specific rendering/validation behavior; if standard flows in other specs passed, the core feature/backend is working and the failure is isolated to that scenario's test data, locator, or UI overlay/popup.
-3. Each test in Playwright runs independently unless stated otherwise; do NOT assume a test failed because another separate test failed.
+1. Base your diagnosis ONLY on facts present in "Grouped Failed Tests" and "Passed Tests". Never invent causes not supported by the error message.
+2. Distinguish Script Issue vs. Real Product Bug objectively: When analyzing "Timeout" or "Locator not found" errors, do NOT automatically assume the backend/application is healthy or blame only the test script. State both possibilities clearly: it could be a test script/locator change OR a real functional/UI bug where the page or API failed to render the expected element.
+3. Compare against "Passed Tests" across browsers: If a test passed in one browser (e.g., [chromium]) but failed only in another (e.g., [webkit]), highlight the browser-specific behavior; if it failed across multiple browsers (e.g., [chromium, firefox, webkit]), treat it as a cross-browser issue.
 4. Keep "analysis" and "recommendedFix" concise (1-2 sharp sentences) and directly tied to the exact locator or assertion in the error log.
 
 Return ONLY valid JSON with these 4 keys:
-1. "envSummary": 1 concise sentence stating the HOLD status, pass rate, and primary broken scenarios (including affected browser if isolated).
+1. "envSummary": 1 concise sentence stating the HOLD status, pass rate, and primary broken scenarios (mentioning affected browsers).
 2. "envRootCause": 1 concise sentence summarizing the exact root cause categories across the suite.
-3. "impactSummary": 1-2 sentences explaining the actual scope of the failures without exaggerating if core flows passed in other specs or browsers.
-4. "items": Array of objects for each failed scenario with these exact 4 string keys:
-  - "specAndScenario": Format as "[browser] filename.spec.ts - Test Scenario Name"
+3. "impactSummary": 1-2 sentences objectively explaining the scope of failures without prematurely declaring the backend healthy when UI elements failed to appear.
+4. "items": Array of objects for each unique failed pattern with these exact 4 string keys:
+  - "specAndScenario": Format as "[browser1, browser2] filename.spec.ts - Test Scenario Name"
   - "category": One of "Product Bug", "Test Data", "Locator", "UI Overlay", or "Timeout"
-  - "analysis": 1-2 factual sentences explaining what exact locator/assertion failed in that specific browser and why based strictly on the error message and passed specs context.
-  - "recommendedFix": 1-2 concrete, specific technical steps to fix the exact failing locator, test data, or overlay.
+  - "analysis": 1-2 factual sentences explaining what exact locator/assertion failed, covering both potential script/locator drift and potential application/rendering failure.
+  - "recommendedFix": 1-2 concrete steps to investigate/fix both the locator/script and verify whether the application rendered the element properly.
 
 Passed Tests (for context):
 ${JSON.stringify(this.passedTests, null, 2)}
 
-Failed Tests:
+Grouped Failed Tests:
 ${JSON.stringify(sampleErrors, null, 2)}`;
 
-    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+    const models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
     let lastReason = 'Unknown Error';
 
     for (const model of models) {
@@ -192,13 +229,14 @@ ${JSON.stringify(sampleErrors, null, 2)}`;
   }
 
   private buildFallbackSummary(reason: string) {
-    const firstError = this.failedTests[0];
+    const groupedErrors = this.groupIdenticalFailures(this.failedTests);
+    const firstError = groupedErrors[0];
     const passedCount = this.passedTests.length;
     const totalTests = passedCount + this.failedTests.length;
     const passRate = totalTests > 0 ? ((passedCount / totalTests) * 100).toFixed(1) : '0';
 
-    const items: FailureAnalysisItem[] = this.failedTests.map((t) => ({
-      specAndScenario: `[${t.browser}] ${t.file} - ${t.title}`,
+    const items: FailureAnalysisItem[] = groupedErrors.map((t) => ({
+      specAndScenario: `[${t.browsers.join(', ')}] ${t.file} - ${t.title}`,
       category: 'Fallback Raw Error',
       analysis: t.error.split('\n')[0],
       recommendedFix: 'Check full test trace/screenshot in the respective test suite.',
@@ -206,7 +244,7 @@ ${JSON.stringify(sampleErrors, null, 2)}`;
 
     return {
       envSummary: `HOLD - ${this.failedTests.length} test(s) failed (${reason})`,
-      envRootCause: `[${firstError.browser}] ${firstError.file}: ${firstError.error.split('\n')[0].slice(0, 80)}`,
+      envRootCause: `[${firstError.browsers.join(', ')}] ${firstError.file}: ${firstError.error.split('\n')[0].slice(0, 80)}`,
       overviewDescription: `Fallback Mode Active (${reason})\nRelease Status: HOLD (${passedCount}/${totalTests} Passed - ${passRate}%)`,
       items,
     };
