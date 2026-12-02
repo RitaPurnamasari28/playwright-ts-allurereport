@@ -100,13 +100,10 @@ class AISummaryReporter implements Reporter {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  //Mengelompokkan skenario gagal yang identik lintas browser agar laporan tidak duplikat
-  
   private groupIdenticalFailures(failures: FailedTestInfo[]): GroupedFailedTestInfo[] {
     const groupedMap = new Map<string, GroupedFailedTestInfo>();
 
     for (const item of failures) {
-      // Gunakan baris pertama pesan error sebagai kunci pengelompokan
       const errorSignature = item.error.split('\n')[0].trim();
       const key = `${item.file}::${item.title}::${errorSignature}`;
 
@@ -167,7 +164,7 @@ ${JSON.stringify(this.passedTests, null, 2)}
 Grouped Failed Tests:
 ${JSON.stringify(sampleErrors, null, 2)}`;
 
-    const models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
     let lastReason = 'Unknown Error';
 
     for (const model of models) {
