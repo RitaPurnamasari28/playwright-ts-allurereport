@@ -1,1 +1,1 @@
-{"reportName":"Automation Test Report","testRuns":[],"statistic":{"failed":18,"broken":8,"skipped":0,"passed":28,"unknown":1,"total":55},"time":{"start":1796205680327,"stop":1796207183632,"duration":1503305,"minDuration":16,"maxDuration":63242,"sumDuration":1455374}}
+{"reportName":"Automation Test Report","testRuns":[],"statistic":{"failed":7,"broken":0,"skipped":0,"passed":47,"unknown":1,"total":55},"time":{"start":1796256495399,"stop":1796257204174,"duration":708775,"minDuration":8,"maxDuration":54473,"sumDuration":642893}}
