@@ -3,11 +3,19 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 
+interface ScreenshotAttachment {
+  name: string;
+  path?: string;
+  body?: Buffer;
+  contentType: string;
+}
+
 interface FailedTestInfo {
   title: string;
   file: string;
   browser: string;
   error: string;
+  screenshots: ScreenshotAttachment[];
 }
 
 interface GroupedFailedTestInfo {
@@ -15,6 +23,7 @@ interface GroupedFailedTestInfo {
   file: string;
   browsers: string[];
   error: string;
+  screenshots: ScreenshotAttachment[];
 }
 
 interface FailureAnalysisItem {
@@ -58,11 +67,21 @@ class AISummaryReporter implements Reporter {
         .replace(/(token|password|authorization)["':=\s]+[^\s"']+/gi, '$1=***')
         .slice(0, 800);
 
+      const screenshots: ScreenshotAttachment[] = result.attachments
+        .filter((att) => att.contentType.startsWith('image/') && (att.path || att.body))
+        .map((att) => ({
+          name: `[${browserName}] ${att.name || 'screenshot'}`,
+          path: att.path,
+          body: att.body,
+          contentType: att.contentType,
+        }));
+
       this.failedTests.push({
         title: test.title,
         file: fileName,
         browser: browserName,
         error: cleanError,
+        screenshots,
       });
     }
   }
@@ -81,18 +100,22 @@ class AISummaryReporter implements Reporter {
         `GO - All ${passedCount} tests passed (100%)`,
         'No failures detected',
         zeroFailDesc,
+        [],
         []
       );
       return;
     }
 
-    const summary = await this.getAISummaryWithFallback();
+    const groupedErrors = this.groupIdenticalFailures(this.failedTests);
+    const summary = await this.getAISummaryWithFallback(groupedErrors);
+
     this.writeAllureOutputs(
       allureDir,
       summary.envSummary,
       summary.envRootCause,
       summary.overviewDescription,
-      summary.items
+      summary.items,
+      groupedErrors
     );
   }
 
@@ -112,12 +135,14 @@ class AISummaryReporter implements Reporter {
         if (!existing.browsers.includes(item.browser)) {
           existing.browsers.push(item.browser);
         }
+        existing.screenshots.push(...item.screenshots);
       } else {
         groupedMap.set(key, {
           title: item.title,
           file: item.file,
           browsers: [item.browser],
           error: item.error,
+          screenshots: [...item.screenshots],
         });
       }
     }
@@ -125,18 +150,17 @@ class AISummaryReporter implements Reporter {
     return Array.from(groupedMap.values());
   }
 
-  private async getAISummaryWithFallback() {
+  private async getAISummaryWithFallback(groupedErrors: GroupedFailedTestInfo[]) {
     const apiKey = this.getApiKey();
     const passedCount = this.passedTests.length;
     const totalFailed = this.failedTests.length;
     const totalTests = passedCount + totalFailed;
     const passRate = totalTests > 0 ? ((passedCount / totalTests) * 100).toFixed(1) : '0';
 
-    const groupedErrors = this.groupIdenticalFailures(this.failedTests);
-    const sampleErrors = groupedErrors.slice(0, 15);
+    const sampleErrors = groupedErrors.slice(0, 15).map(({ screenshots, ...rest }) => rest);
 
     if (!apiKey) {
-      return this.buildFallbackSummary('No API Key configured');
+      return this.buildFallbackSummary('No API Key configured', groupedErrors);
     }
 
     const prompt = `You are a Senior QA Automation Engineer. Analyze ${totalFailed} total failures (grouped into ${groupedErrors.length} unique failure patterns) out of ${totalTests} total Playwright tests (Pass rate: ${passRate}%).
@@ -211,7 +235,7 @@ ${JSON.stringify(sampleErrors, null, 2)}`;
             continue;
           }
 
-          return this.buildFallbackSummary(lastReason);
+          return this.buildFallbackSummary(lastReason, groupedErrors);
         } catch (err: any) {
           lastReason = err?.name === 'TimeoutError' ? 'Request Timeout (>25s)' : (err?.message || 'Network Unreachable');
           if (attempt < 2) {
@@ -222,11 +246,10 @@ ${JSON.stringify(sampleErrors, null, 2)}`;
       }
     }
 
-    return this.buildFallbackSummary(lastReason);
+    return this.buildFallbackSummary(lastReason, groupedErrors);
   }
 
-  private buildFallbackSummary(reason: string) {
-    const groupedErrors = this.groupIdenticalFailures(this.failedTests);
+  private buildFallbackSummary(reason: string, groupedErrors: GroupedFailedTestInfo[]) {
     const firstError = groupedErrors[0];
     const passedCount = this.passedTests.length;
     const totalTests = passedCount + this.failedTests.length;
@@ -252,7 +275,8 @@ ${JSON.stringify(sampleErrors, null, 2)}`;
     envSummary: string,
     envRootCause: string,
     overviewDescription: string,
-    items: FailureAnalysisItem[]
+    items: FailureAnalysisItem[],
+    groupedErrors: GroupedFailedTestInfo[]
   ) {
     const envPath = path.join(allureDir, 'environment.properties');
     let existingEnv = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf-8') : '';
@@ -269,29 +293,58 @@ ${JSON.stringify(sampleErrors, null, 2)}`;
     const uuid = crypto.randomUUID();
     const now = Date.now();
 
-    const executionSteps = items.map((item, idx) => ({
-      name: `${item.specAndScenario}  [${item.category}]`,
-      status: 'failed',
-      stage: 'finished',
-      start: now + idx,
-      stop: now + idx + 1,
-      steps: [
-        {
-          name: `Analysis: ${item.analysis}`,
-          status: 'passed',
-          stage: 'finished',
-          start: now + idx,
-          stop: now + idx + 1,
-        },
-        {
-          name: `Recommended Fix: ${item.recommendedFix}`,
-          status: 'passed',
-          stage: 'finished',
-          start: now + idx,
-          stop: now + idx + 1,
-        },
-      ],
-    }));
+    const executionSteps = items.map((item, idx) => {
+      const matchedGroup = groupedErrors.find(
+        (g) => item.specAndScenario.includes(g.file) && item.specAndScenario.includes(g.title)
+      );
+
+      const allureAttachments = (matchedGroup?.screenshots || [])
+        .map((ss) => {
+          const ext = ss.contentType === 'image/jpeg' ? 'jpg' : 'png';
+          const attFileName = `${crypto.randomUUID()}-attachment.${ext}`;
+          const destPath = path.join(allureDir, attFileName);
+
+          if (ss.path && fs.existsSync(ss.path)) {
+            fs.copyFileSync(ss.path, destPath);
+          } else if (ss.body) {
+            fs.writeFileSync(destPath, ss.body);
+          } else {
+            return null;
+          }
+
+          return {
+            name: ss.name,
+            source: attFileName,
+            type: ss.contentType,
+          };
+        })
+        .filter(Boolean);
+
+      return {
+        name: `${item.specAndScenario}  [${item.category}]`,
+        status: 'failed',
+        stage: 'finished',
+        start: now + idx,
+        stop: now + idx + 1,
+        attachments: allureAttachments,
+        steps: [
+          {
+            name: `Analysis: ${item.analysis}`,
+            status: 'passed',
+            stage: 'finished',
+            start: now + idx,
+            stop: now + idx + 1,
+          },
+          {
+            name: `Recommended Fix: ${item.recommendedFix}`,
+            status: 'passed',
+            stage: 'finished',
+            start: now + idx,
+            stop: now + idx + 1,
+          },
+        ],
+      };
+    });
 
     const virtualResult = {
       uuid,
